@@ -10,7 +10,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from knight_tour import TourResult, find_tour, validate_tour
+from knight_tour import TourResult, find_another_tour, find_tour, validate_tour
 from ui_kit import (
     ACCENT,
     ACCENT_DARK,
@@ -22,6 +22,8 @@ from ui_kit import (
     DANGER,
     DANGER_SOFT,
     FONT,
+    GROUP,
+    MEMBERS,
     MUTED,
     MONO,
     NAVY,
@@ -54,6 +56,11 @@ def format_time(seconds: float) -> str:
     return f"{seconds * 1000:.1f} ms" if seconds < 1 else f"{seconds:.2f} detik"
 
 
+def move_count(result: TourResult) -> int:
+    """Open tour n² - 1 gerakan, closed tour ditambah satu gerakan kembali."""
+    return len(result.path) - (0 if result.closed else 1)
+
+
 def square_name(row: int, col: int, size: int) -> str:
     if size <= 26:
         return f"{chr(97 + col)}{size - row}"
@@ -81,6 +88,7 @@ class KnightTourApp(tk.Tk):
         self.size = 8
         self.start = (0, 0)
         self.result: TourResult | None = None
+        self.known_paths: list[list[tuple[int, int]]] = []
         self.reveal_count = 0
         self.hover: tuple[int, int] | None = None
         self.solving = False
@@ -118,7 +126,7 @@ class KnightTourApp(tk.Tk):
         ).grid(row=0, column=1, sticky="w", pady=(17, 0))
         tk.Label(
             header,
-            text="Teori Graph  •  TG03 Graph Traversals  •  Tugas Praktikum",
+            text="Teori Graph  •  TG03 Graph Traversals  •  Tugas Praktikum  •  " + GROUP,
             font=(FONT, 9),
             bg=NAVY,
             fg="#94a3b8",
@@ -191,11 +199,11 @@ class KnightTourApp(tk.Tk):
         )
         self.play_button.grid(row=0, column=0, padx=(10, 4), pady=(8, 2))
         self.back_button = FlatButton(
-            timeline, "«", lambda: self.step(-1), kind="ghost", compact=True, width=3
+            timeline, "«", lambda: self.step(-1), kind="secondary", compact=True, width=3
         )
         self.back_button.grid(row=0, column=1, padx=(0, 4), pady=(8, 2))
         self.forward_button = FlatButton(
-            timeline, "»", lambda: self.step(1), kind="ghost", compact=True, width=3
+            timeline, "»", lambda: self.step(1), kind="secondary", compact=True, width=3
         )
         self.forward_button.grid(row=0, column=2, padx=(0, 6), pady=(8, 2))
 
@@ -207,14 +215,14 @@ class KnightTourApp(tk.Tk):
             showvalue=False,
             resolution=1,
             command=self._on_timeline,
-            bg=CARD_ALT,
+            bg=ACCENT,
             troughcolor="#dbe3ef",
-            activebackground=ACCENT,
+            activebackground=ACCENT_DARK,
             highlightthickness=0,
             bd=0,
             sliderrelief="flat",
             sliderlength=18,
-            width=9,
+            width=12,
         )
         self.timeline_scale.grid(row=0, column=3, sticky="ew", pady=(8, 2))
 
@@ -251,14 +259,14 @@ class KnightTourApp(tk.Tk):
             variable=self.delay_var,
             showvalue=False,
             command=lambda _value: self._update_delay_label(),
-            bg=CARD_ALT,
+            bg=ACCENT,
             troughcolor="#dbe3ef",
-            activebackground=ACCENT,
+            activebackground=ACCENT_DARK,
             highlightthickness=0,
             bd=0,
             sliderrelief="flat",
             sliderlength=16,
-            width=8,
+            width=10,
             length=150,
         )
         speed_scale.pack(side="left", padx=(6, 6))
@@ -361,10 +369,14 @@ class KnightTourApp(tk.Tk):
 
         actions = tk.Frame(body, bg=CARD)
         actions.pack(fill="x")
+        self.another_button = FlatButton(
+            actions, "Rute lain", self.find_another, kind="secondary"
+        )
+        self.another_button.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.export_button = FlatButton(
             actions, "Ekspor", self.export_result, kind="secondary"
         )
-        self.export_button.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.export_button.pack(side="left", fill="x", expand=True, padx=(4, 4))
         self.reset_button = FlatButton(actions, "Reset", self.reset, kind="secondary")
         self.reset_button.pack(side="left", fill="x", expand=True, padx=(4, 0))
 
@@ -483,7 +495,7 @@ class KnightTourApp(tk.Tk):
         ).grid(row=0, column=0, sticky="w")
         tk.Label(
             footer,
-            text="Warnsdorff + Backtracking  •  Python + Tkinter",
+            text="  •  ".join(MEMBERS),
             font=(FONT, 8),
             bg=BG,
             fg=SUBTLE,
@@ -526,7 +538,7 @@ class KnightTourApp(tk.Tk):
         mode = "Closed tour" if closed else "Open tour"
         info = f"{size} x {size}  •  {mode}"
         if self.result and self.result.success:
-            info += f"  •  {self.reveal_count}/{size * size} langkah"
+            info += f"  •  {self.reveal_count}/{size * size} kotak"
         self.board_info_var.set(info)
 
     def _cell_at(self, x: int, y: int):
@@ -766,6 +778,7 @@ class KnightTourApp(tk.Tk):
 
     def clear_result(self):
         self.result = None
+        self.known_paths = []
         self.reveal_count = 0
         self._set_status("Pilih posisi awal lalu cari rute.", MUTED)
         self._set_validation("Belum ada", SUBTLE, MUTED, CARD_ALT, BORDER)
@@ -799,12 +812,17 @@ class KnightTourApp(tk.Tk):
         self.random_button.set_enabled(not solving)
         self.solve_button.set_enabled(not solving)
         self.solve_button.set_text("Mencari..." if solving else "Cari Rute")
-        self.export_button.set_enabled(has_result and not solving)
-        self.play_button.set_enabled(has_result)
-        self.back_button.set_enabled(has_result)
-        self.forward_button.set_enabled(has_result)
+        ready = has_result and not solving
+        for button in (
+            self.another_button,
+            self.export_button,
+            self.play_button,
+            self.back_button,
+            self.forward_button,
+        ):
+            button.set_enabled(ready)
         self.timeline_scale.configure(
-            state="normal" if has_result and not solving else "disabled"
+            state="normal" if ready else "disabled", bg=ACCENT if ready else SUBTLE
         )
 
     def random_start(self):
@@ -834,6 +852,16 @@ class KnightTourApp(tk.Tk):
             return
 
         self.clear_result()
+        self._begin_search(size, closed)
+
+    def find_another(self):
+        """Cari rute yang berbeda dari kotak awal dan mode yang sama."""
+        if self.solving or not (self.result and self.result.success):
+            return
+        self.pause_animation()
+        self._begin_search(self.result.size, self.result.closed)
+
+    def _begin_search(self, size, closed):
         self.solving = True
         self.generation += 1
         generation = self.generation
@@ -850,7 +878,7 @@ class KnightTourApp(tk.Tk):
         start = self.start
         thread = threading.Thread(
             target=self._worker,
-            args=(generation, size, start, closed, cancel_event),
+            args=(generation, size, start, closed, list(self.known_paths), cancel_event),
             daemon=True,
         )
         thread.start()
@@ -870,15 +898,16 @@ class KnightTourApp(tk.Tk):
         self.header_pill.set(f"Mencari{dots} {elapsed:.1f}s", dot=WARNING)
         self.search_job = self.after(120, self._tick_search)
 
-    def _worker(self, generation, size, start, closed, cancel_event):
+    def _worker(self, generation, size, start, closed, known, cancel_event):
         try:
-            result = find_tour(
-                size,
-                start,
-                closed=closed,
-                time_limit=TIME_LIMIT,
-                cancel=cancel_event.is_set,
-            )
+            if known:
+                result = find_another_tour(
+                    size, start, closed, known, TIME_LIMIT, cancel_event.is_set
+                )
+            else:
+                result = find_tour(
+                    size, start, closed, TIME_LIMIT, cancel_event.is_set
+                )
         except Exception as exc:
             result = TourResult(
                 False,
@@ -911,8 +940,16 @@ class KnightTourApp(tk.Tk):
         if self.search_job is not None:
             self.after_cancel(self.search_job)
             self.search_job = None
+        if not result.success and self.known_paths:
+            # Rute sebelumnya tetap ditampilkan.
+            self.header_pill.set("Tidak ada rute lain", dot=WARNING)
+            self._set_status("Tidak menemukan rute lain dari kotak ini. Rute terakhir tetap ditampilkan.", WARNING)
+            self._sync_control_states()
+            return
         self.result = result if result.success else None
         self.reveal_count = len(result.path) if result.success else 0
+        if result.success:
+            self.known_paths.append(result.path)
 
         if result.success:
             valid, _message = validate_tour(result.path, result.size, result.closed)
@@ -923,17 +960,19 @@ class KnightTourApp(tk.Tk):
                 SUCCESS_SOFT if valid else DANGER_SOFT,
                 "#a7f3d0" if valid else "#fecaca",
             )
-            mode = "Closed" if result.closed else "Open"
+            mode = "closed" if result.closed else "open"
+            number = len(self.known_paths)
+            order = f"ke-{number} " if number > 1 else ""
             self._set_status(
-                f"Rute {mode.lower()} {result.size}×{result.size} ditemukan "
+                f"Rute {mode} {result.size}×{result.size} {order}ditemukan "
                 f"dalam {format_time(result.elapsed)}.",
                 SUCCESS,
             )
             self.header_pill.set(
-                f"{len(result.path)} langkah  •  {format_time(result.elapsed)}",
+                f"{len(result.path)} kotak  •  {format_time(result.elapsed)}",
                 dot=SUCCESS,
             )
-            self.route_var.set(f"{len(result.path)} kotak")
+            self.route_var.set(f"{move_count(result)} gerakan")
             self.time_var.set(format_time(result.elapsed))
             self.nodes_var.set(f"{result.nodes:,}".replace(",", "."))
             self.strategy_var.set(result.strategy)
@@ -1071,12 +1110,12 @@ class KnightTourApp(tk.Tk):
             f"Papan        : {size} x {size}",
             f"Mode         : {mode}",
             f"Posisi awal  : ({result.start[0]}, {result.start[1]}) / {start_name}",
-            f"Panjang rute : {len(result.path)} kotak",
+            f"Panjang rute : {len(result.path)} kotak, {move_count(result)} gerakan",
             f"Waktu        : {format_time(result.elapsed)}",
             f"Node         : {result.nodes}",
             f"Strategi     : {result.strategy}",
             "",
-            "Papan (nomor langkah):",
+            "Papan (urutan kunjungan):",
         ]
         width = len(str(size * size))
         numbers = {
@@ -1095,7 +1134,7 @@ class KnightTourApp(tk.Tk):
                 f"{index:>{width}}. ({row}, {col})  {square_name(row, col, size)}"
             )
         if result.closed:
-            lines.append(f"Langkah penutup: {square_name(*result.path[-1], size)} -> {start_name}")
+            lines.append(f"Gerakan penutup: {square_name(*result.path[-1], size)} -> {start_name}")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(lines) + "\n")
         self._set_status(f"✓ Hasil disimpan: {os.path.basename(path)}", SUCCESS)

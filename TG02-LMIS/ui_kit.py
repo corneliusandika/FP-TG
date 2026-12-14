@@ -70,6 +70,12 @@ DANGER = "#dc2626"
 DANGER_SOFT = "#fef2f2"
 FONT = "Segoe UI"
 MONO = "Consolas"
+GROUP = "Kelompok C09"
+MEMBERS = (
+    "Cornelius Andika",
+    "Al Jad Kaukabudduri Hardianto",
+    "A. Wildan Kevin Assyaquai",
+)
 
 
 def round_rect(canvas: tk.Canvas, x1, y1, x2, y2, radius, **kwargs):

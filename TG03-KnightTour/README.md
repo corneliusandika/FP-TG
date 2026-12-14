@@ -46,12 +46,13 @@ Rute hasil solver selalu divalidasi:
 - **Timeline animasi**: play/pause, langkah mundur/maju, slider untuk menggeser posisi langkah, dan pengaturan kecepatan 30–500 ms.
 - **Penanda kuda**: saat animasi berjalan, kotak aktif ditandai bidak kuda; nomor langkah sebelumnya tetap terlihat.
 - **Toggle Nomor** dan **Toggle Rute** untuk menyembunyikan angka atau garis rute agar papan lebih bersih.
-- Statistik hasil: status, panjang rute, waktu komputasi, jumlah node, strategi yang berhasil, dan badge **Rute valid**.
+- Tombol **Rute lain** mencari rute berbeda dari kotak awal yang sama. Rute yang sudah pernah muncul tidak diulang, termasuk closed tour yang hanya dibaca terbalik.
+- Statistik hasil: status, jumlah gerakan (63 untuk open tour 8×8, 64 untuk closed tour), waktu komputasi, jumlah node, strategi yang berhasil, dan badge **Rute valid**.
 - Selama pencarian, status menampilkan durasi berjalan sehingga GUI tetap responsif.
 - Rute digambar dengan titik awal dan panah di ujungnya. Pada closed tour, garis magenta menunjukkan langkah kembali ke kotak awal.
 - Penanda visual: kotak awal hijau, kotak akhir merah, nomor urutan langkah, garis rute, dan legenda warna.
 - **Ekspor** papan bernomor dan daftar rute ke file teks.
-- **Unit test** memeriksa validitas open tour, closed tour, gerakan kuda, papan 4×4 tanpa solusi, semua kotak awal untuk ukuran 5–10, dan penolakan closed tour pada papan ganjil.
+- **Unit test** memeriksa validitas open tour, closed tour, gerakan kuda, papan 4×4 tanpa solusi, semua kotak awal untuk ukuran 5–10, rute lain yang tidak berulang, dan penolakan closed tour pada papan ganjil.
 
 ![Animasi dengan penanda kuda](../docs/tg03-animation.png)
 
@@ -61,15 +62,17 @@ Rute hasil solver selalu divalidasi:
 2. Pilih ukuran papan dan mode tour.
 3. Klik kotak awal pada papan (atau tekan **Acak**).
 4. Tekan **Cari Rute**.
-5. Gunakan timeline untuk memutar animasi: **▶/❚❚**, tombol **«** dan **»**, atau geser slider langkah. Atur kecepatan dengan slider **Kecepatan**.
-6. Gunakan toggle **Nomor** dan **Rute** untuk mengatur tampilan papan.
-7. Tekan **Ekspor** untuk menyimpan hasil ke file `.txt`.
+5. Tekan **Rute lain** untuk melihat rute berbeda dari kotak yang sama.
+6. Gunakan timeline untuk memutar animasi: **▶/❚❚**, tombol **«** dan **»**, atau geser slider langkah. Atur kecepatan dengan slider **Kecepatan**.
+7. Gunakan toggle **Nomor** dan **Rute** untuk mengatur tampilan papan.
+8. Tekan **Ekspor** untuk menyimpan hasil ke file `.txt`.
 
 ## Catatan
 
 - Papan minimal 5×5; papan 4×4 tidak memiliki knight's tour.
 - Closed tour hanya mungkin pada papan berukuran genap.
 - Pada papan ganjil, open tour hanya ada jika kuda mulai dari kotak yang sewarna dengan kotak sudut. Kuda selalu berpindah warna, sedangkan warna kotak sudut lebih banyak satu. Program langsung memberi tahu jika kotak awal tidak memungkinkan.
+- **Rute lain** memakai Warnsdorff dengan urutan acak, jadi tidak mendaftar semua rute yang ada. Pada papan kecil, program bisa berhenti menemukan rute baru setelah beberapa puluh rute.
 - Batas waktu pencarian di GUI adalah 12 detik. Pada pengujian dari semua kotak awal untuk ukuran 5–12, setiap rute yang mungkin ditemukan dalam waktu kurang dari 1 detik.
 
 ## Struktur file

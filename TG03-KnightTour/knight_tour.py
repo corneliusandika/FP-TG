@@ -12,6 +12,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
+MAX_REPEATS = 2000  # batas rute berulang saat mencari rute lain
+
 MOVES = (
     (2, 1),
     (1, 2),
@@ -81,7 +83,13 @@ def _neighbors_table(size: int) -> list[list[list[tuple[int, int]]]]:
     return table
 
 
-def _strategy_list() -> list[tuple[str, str, int]]:
+def _strategy_list(variant: int = 0) -> list[tuple[str, str, int]]:
+    """Urutan strategi. Varian 1 ke atas hanya memakai urutan acak lain."""
+    if variant:
+        return [
+            ("Warnsdorff acak", "random", variant * 1000 + seed)
+            for seed in range(1, 25)
+        ]
     strategies: list[tuple[str, str, int]] = [
         ("Warnsdorff + pusat", "center", 0),
         ("Warnsdorff + pusat (jauh)", "center_far", 0),
@@ -217,6 +225,7 @@ def find_tour(
     closed: bool = False,
     time_limit: float = 10.0,
     cancel: Callable[[], bool] | None = None,
+    variant: int = 0,
 ) -> TourResult:
     started = time.monotonic()
     if not (0 <= start[0] < size and 0 <= start[1] < size):
@@ -272,7 +281,7 @@ def find_tour(
     search_starts = _closed_search_starts(size, start) if closed else [start]
 
     for search_start in search_starts:
-        for strategy in _strategy_list():
+        for strategy in _strategy_list(variant):
             remaining = deadline - time.monotonic()
             if remaining <= 0.05:
                 break
@@ -322,3 +331,38 @@ def find_tour(
         last_strategy,
         last_message,
     )
+
+
+def _route_key(path: list[tuple[int, int]], closed: bool) -> tuple:
+    """Closed tour yang dibaca terbalik tetap dianggap rute yang sama."""
+    if closed:
+        path = min(path, [path[0]] + path[:0:-1])
+    return tuple(path)
+
+
+def find_another_tour(
+    size: int,
+    start: tuple[int, int],
+    closed: bool,
+    known: list[list[tuple[int, int]]],
+    time_limit: float = 10.0,
+    cancel: Callable[[], bool] | None = None,
+) -> TourResult:
+    """Cari rute yang belum ada di `known` dari kotak awal yang sama."""
+    started = time.monotonic()
+    keys = {_route_key(path, closed) for path in known}
+    nodes = 0
+    first = max(1, len(known))
+    for variant in range(first, first + MAX_REPEATS):
+        remaining = time_limit - (time.monotonic() - started)
+        result = find_tour(size, start, closed, max(0.0, remaining), cancel, variant)
+        nodes += result.nodes
+        result.nodes = nodes
+        result.elapsed = time.monotonic() - started
+        if not result.success or _route_key(result.path, closed) not in keys:
+            return result
+        if cancel is not None and cancel():
+            break
+    result.success, result.path = False, []
+    result.message = "Rute lain tidak ditemukan."
+    return result

@@ -27,11 +27,14 @@ from ui_kit import (
     DANGER,
     FONT,
     GOLD,
+    GROUP,
+    MEMBERS,
     MUTED,
     MONO,
     NAVY,
     SUBTLE,
     SUCCESS,
+    SUCCESS_SOFT,
     TEXT,
     CanvasTooltip,
     FlatButton,
@@ -55,6 +58,7 @@ EXAMPLE_TEXT = "4, 1, 13, 7, 0, 2, 8, 11, 3"
 MAX_TREE_NODES = 400  # di atas ini hanya cabang LMIS yang digambar
 MAX_TREE_SOLUTIONS = 30
 MAX_SHOWN_VALUES = 24
+TREE_DELAY = 1000  # jeda animasi pohon dalam milidetik
 
 
 def format_count(number: int) -> str:
@@ -62,6 +66,15 @@ def format_count(number: int) -> str:
     if digits > 15:
         return f"lebih dari 10^{digits - 1}"
     return f"{number:,}".replace(",", ".")
+
+
+def nice_ticks(low: int, high: int, target: int = 5) -> list[int]:
+    """Angka sumbu kelipatan 1, 2, atau 5 (x 10^k) yang mencakup low..high."""
+    raw = max(1, -((low - high) // target))
+    base = 10 ** (len(str(raw)) - 1)
+    step = next(m * base for m in (1, 2, 5, 10) if m * base >= raw)
+    first, last = low // step, -(-high // step)
+    return [number * step for number in range(first, last + 1)]
 
 
 def auto_scroll(bar):
@@ -100,6 +113,9 @@ class LmisApp(tk.Tk):
         self.solution_index = 0
         self.full_nodes = []
         self.solution_nodes = []
+        self.tree_step = 0  # banyaknya bilangan yang sudah masuk ke pohon
+        self.tree_job: str | None = None
+        self._syncing_tree = False
         self.active_tab = "grafik"
         self.tab_widgets = {}
         self.views = {}
@@ -127,7 +143,7 @@ class LmisApp(tk.Tk):
         ).grid(row=0, column=1, sticky="w", pady=(17, 0))
         tk.Label(
             header,
-            text="Teori Graph  •  TG02 Tree  •  Tugas Praktikum 1",
+            text="Teori Graph  •  TG02 Tree  •  Tugas Praktikum 1  •  " + GROUP,
             font=(FONT, 9),
             bg=NAVY,
             fg="#94a3b8",
@@ -479,7 +495,7 @@ class LmisApp(tk.Tk):
             head,
             (("Semua cabang", "all"), ("Hanya LMIS", "best")),
             self.branch_var,
-            command=lambda _value: self.draw_full_tree(),
+            command=lambda _value: self._show_complete_tree(),
         )
         self.branch_segmented.pack(side="right")
 
@@ -502,6 +518,98 @@ class LmisApp(tk.Tk):
             lambda event: self.full_canvas.xview_scroll(-event.delta // 120, "units"),
         )
 
+        self.tree_bar = bar = tk.Frame(
+            view, bg=CARD_ALT, highlightthickness=1, highlightbackground=BORDER
+        )
+        bar.grid(row=3, column=0, columnspan=2, sticky="ew", padx=14, pady=(4, 10))
+        bar.columnconfigure(3, weight=1)
+        self.tree_play = FlatButton(
+            bar, "▶", self.toggle_tree, kind="primary", compact=True, width=3
+        )
+        self.tree_play.grid(row=0, column=0, padx=(8, 4), pady=6)
+        FlatButton(
+            bar, "Mundur", lambda: self.step_tree(-1), kind="secondary", compact=True
+        ).grid(row=0, column=1, padx=(0, 4))
+        FlatButton(
+            bar, "Maju", lambda: self.step_tree(1), kind="secondary", compact=True
+        ).grid(row=0, column=2, padx=(0, 10))
+        self.tree_scale = tk.Scale(
+            bar,
+            from_=0,
+            to=1,
+            orient="horizontal",
+            showvalue=False,
+            resolution=1,
+            command=self._on_tree_scale,
+            bg=ACCENT,
+            troughcolor="#dbe3ef",
+            activebackground=ACCENT_DARK,
+            highlightthickness=0,
+            bd=0,
+            sliderrelief="flat",
+            sliderlength=18,
+            width=12,
+        )
+        self.tree_scale.grid(row=0, column=3, sticky="ew")
+        self.tree_step_var = tk.StringVar()
+        tk.Label(
+            bar,
+            textvariable=self.tree_step_var,
+            font=(MONO, 9, "bold"),
+            bg=CARD_ALT,
+            fg=MUTED,
+            width=9,
+            anchor="e",
+        ).grid(row=0, column=4, padx=(4, 10))
+
+    def pause_tree(self):
+        if self.tree_job is not None:
+            self.after_cancel(self.tree_job)
+            self.tree_job = None
+        self.tree_play.set_text("▶")
+
+    def _show_complete_tree(self):
+        self.pause_tree()
+        self.tree_step = len(self.result.values) if self.result else 0
+        self.draw_full_tree()
+
+    def toggle_tree(self):
+        """Putar pertumbuhan pohon, satu bilangan setiap langkah."""
+        if self.result is None:
+            return
+        if self.tree_job is not None:
+            self.pause_tree()
+            return
+        if self.tree_step >= len(self.result.values):
+            self.tree_step = 0
+            self.draw_full_tree()
+        self.tree_play.set_text("❚❚")
+        self.tree_job = self.after(TREE_DELAY, self._animate_tree)
+
+    def _animate_tree(self):
+        self.tree_job = None
+        self.tree_step += 1
+        self.draw_full_tree()
+        if self.tree_step < len(self.result.values):
+            self.tree_job = self.after(TREE_DELAY, self._animate_tree)
+        else:
+            self.pause_tree()
+
+    def step_tree(self, delta: int):
+        if self.result is None:
+            return
+        self.pause_tree()
+        self.tree_step = max(0, min(self.tree_step + delta, len(self.result.values)))
+        self.draw_full_tree()
+
+    def _on_tree_scale(self, value):
+        step = int(float(value))
+        if self._syncing_tree or self.result is None or step == self.tree_step:
+            return
+        self.pause_tree()
+        self.tree_step = step
+        self.draw_full_tree()
+
     def _build_footer(self):
         footer = tk.Frame(self, bg=BG)
         footer.grid(row=2, column=0, sticky="ew", padx=26, pady=(0, 10))
@@ -518,7 +626,7 @@ class LmisApp(tk.Tk):
         self.status_label.grid(row=0, column=0, sticky="w")
         tk.Label(
             footer,
-            text="Dynamic Programming & Patience Sorting  •  Python + Tkinter",
+            text="  •  ".join(MEMBERS),
             font=(FONT, 8),
             bg=BG,
             fg=SUBTLE,
@@ -535,6 +643,8 @@ class LmisApp(tk.Tk):
 
     def show_tab(self, key):
         self.active_tab = key
+        if key != "pohon":
+            self.pause_tree()
         for tab_key, (label, underline) in self.tab_widgets.items():
             active = tab_key == key
             label.configure(fg=ACCENT if active else MUTED)
@@ -595,6 +705,8 @@ class LmisApp(tk.Tk):
             self.full_nodes = build_tree(values, direction, strict)
         else:
             self.full_nodes = []
+        self.pause_tree()
+        self.tree_step = len(values)
         self._update_result(result, elapsed_ms)
         self._draw_views()
         self.header_pill.set(
@@ -621,6 +733,8 @@ class LmisApp(tk.Tk):
         self.solution_index = (self.solution_index + delta) % len(solutions)
         self.result.indices = list(solutions[self.solution_index])
         self.result.subsequence = [self.result.values[i] for i in self.result.indices]
+        self.pause_tree()
+        self.tree_step = len(self.result.values)
         self._update_solution()
         self._draw_views()
 
@@ -738,26 +852,21 @@ class LmisApp(tk.Tk):
         plot_width = width - left - right
         plot_height = height - top - bottom
 
-        low = min(values + [0])
-        high = max(values + [0])
-        if high == low:
-            high = low + 1
-        padding = (high - low) * 0.14
-        low -= padding
-        high += padding
+        ticks = nice_ticks(min(values + [0]), max(values + [1]))
+        low, high = ticks[0], ticks[-1]
+        if low < 0:  # ruang untuk label nilai negatif di bawah batang
+            low -= max(1, (high - low) // 12)
 
         def y_of(value):
             return top + (high - value) / (high - low) * plot_height
 
-        for tick in range(5):
-            value = low + (high - low) * tick / 4
+        for value in ticks:
             y = y_of(value)
             canvas.create_line(
                 left, y, width - right, y, fill="#edf1f7", dash=(2, 4)
             )
-            label = f"{value:.0f}" if abs(value - round(value)) < 0.01 else f"{value:.1f}"
             canvas.create_text(
-                left - 9, y, text=label, anchor="e", fill=SUBTLE, font=(FONT, 8)
+                left - 9, y, text=str(value), anchor="e", fill=SUBTLE, font=(FONT, 8)
             )
 
         zero_y = y_of(0)
@@ -909,7 +1018,30 @@ class LmisApp(tk.Tk):
                 f"{total} subsequence terlalu banyak untuk digambar, "
                 "jadi hanya cabang LMIS yang ditampilkan"
             )
-        self.tree_info_var.set(info + "  •  jalur emas = jawaban terpilih")
+        info += "  •  jalur emas = jawaban terpilih"
+
+        count = len(self.result.values)
+        step = self.tree_step if show_all else count
+        growing = step < count
+        if growing:
+            added = [node.depth for node in nodes[1:] if node.index == step - 1]
+            longest = max((n.depth for n in nodes[1:] if n.index < step), default=0)
+            info = (
+                f"Langkah {step}: masukkan {self.result.values[step - 1]}, "
+                f"{len(added)} cabang baru (hijau)  •  terpanjang sementara {longest}"
+                if step
+                else "Langkah 0: pohon baru berisi akar kosong"
+            )
+        self.tree_info_var.set(info)
+        if show_all:
+            self.tree_bar.grid()
+            self._syncing_tree = True
+            self.tree_scale.configure(to=count)
+            self.tree_scale.set(step)
+            self._syncing_tree = False
+            self.tree_step_var.set(f"{step} / {count}")
+        else:
+            self.tree_bar.grid_remove()
 
         # Daun diberi kolom berurutan, induk di tengah anak-anaknya.
         leaves = sum(1 for node in nodes if not node.children)
@@ -933,7 +1065,7 @@ class LmisApp(tk.Tk):
                 x_of[number] = (x_of[children[0]] + x_of[children[-1]]) / 2
 
         depth = max(node.depth for node in nodes)
-        gap = max(46, (height - 2 * margin) / max(1, depth))
+        gap = max(40, (height - 2 * margin) / max(1, depth))
         y_of = [margin + node.depth * gap for node in nodes]
 
         best = {tuple(path[: k + 1]) for path in self.analysis.solutions
@@ -944,8 +1076,14 @@ class LmisApp(tk.Tk):
             node = nodes[number]
             paths[number] = paths[node.parent] + (node.index,)
 
+        if growing:
+            order = [n for n in order if n == 0 or nodes[n].index < step]
+
+        def is_new(number):
+            return growing and number and nodes[number].index == step - 1
+
         def is_chosen(number):
-            return chosen[: len(paths[number])] == paths[number]
+            return not growing and chosen[: len(paths[number])] == paths[number]
 
         for highlighted in (False, True):
             for number in order[1:]:
@@ -954,17 +1092,27 @@ class LmisApp(tk.Tk):
                 parent = nodes[number].parent
                 canvas.create_line(
                     x_of[parent], y_of[parent], x_of[number], y_of[number],
-                    fill=GOLD if highlighted else "#94a3b8",
-                    width=3 if highlighted else 1,
+                    fill=GOLD if highlighted
+                    else SUCCESS if is_new(number)
+                    else "#94a3b8",
+                    width=3 if highlighted else 2 if is_new(number) else 1,
                 )
         for number in order:
             x, y = x_of[number], y_of[number]
-            on_path, on_best = is_chosen(number), paths[number] in best
+            on_path = is_chosen(number)
+            if is_new(number):
+                fill, outline = SUCCESS_SOFT, SUCCESS
+            elif on_path:
+                fill, outline = ACCENT if number else CARD, GOLD
+            elif not growing and paths[number] in best:
+                fill, outline = ACCENT_SOFT, ACCENT
+            else:
+                fill, outline = CARD, "#94a3b8"
             canvas.create_oval(
                 x - radius, y - radius, x + radius, y + radius,
-                fill=ACCENT if on_path and number else ACCENT_SOFT if on_best else CARD,
-                outline=GOLD if on_path else ACCENT if on_best else "#94a3b8",
-                width=2 if on_path else 1,
+                fill=fill,
+                outline=outline,
+                width=2 if on_path or is_new(number) else 1,
             )
             if number:
                 text = str(self.result.values[nodes[number].index])

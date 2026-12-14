@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from knight_tour import find_tour, is_knight_move, validate_tour
+from knight_tour import find_another_tour, find_tour, is_knight_move, validate_tour
 
 
 class KnightTourTest(unittest.TestCase):
@@ -51,6 +51,32 @@ class KnightTourTest(unittest.TestCase):
                             else:
                                 self.assert_tour(result, closed)
                                 self.assertEqual(result.path[0], (row, col))
+
+    def test_another_tour_is_always_new(self):
+        for size, closed in ((5, False), (8, False), (6, True), (8, True)):
+            with self.subTest(size=size, closed=closed):
+                known = [find_tour(size, (0, 0), closed=closed).path]
+                for _ in range(10):
+                    result = find_another_tour(size, (0, 0), closed, known)
+                    self.assert_tour(result, closed)
+                    self.assertEqual(result.path[0], (0, 0))
+                    self.assertNotIn(result.path, known)
+                    if closed:
+                        backwards = [result.path[0]] + result.path[:0:-1]
+                        self.assertNotIn(backwards, known)
+                    known.append(result.path)
+
+    def test_another_tour_stops_when_exhausted(self):
+        known = [find_tour(5, (1, 1)).path]
+        for _ in range(400):
+            result = find_another_tour(5, (1, 1), False, known)
+            if not result.success:
+                break
+            self.assert_tour(result, closed=False)
+            known.append(result.path)
+        self.assertFalse(result.success)
+        self.assertEqual(result.path, [])
+        self.assertLess(result.elapsed, 5)
 
     def test_4x4_has_no_tour(self):
         result = find_tour(4, (0, 0), closed=False, time_limit=1.0)

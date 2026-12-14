@@ -56,12 +56,15 @@ Array `previous` juga membentuk forest: setiap elemen menunjuk ke satu induk. Fo
 - Tombol **«** dan **»** untuk berpindah antar jawaban LMIS yang sama panjang.
 - **Grafik**: batang untuk seluruh deret, elemen LMIS disorot, jalur terpilih dihubungkan garis emas, dan tooltip saat kursor diarahkan ke batang.
 - **Pohon**: pohon semua subsequence seperti di slide, dengan pilihan **Semua cabang** atau **Hanya LMIS**.
+- **Animasi pohon**: tombol **▶**, **Mundur**, **Maju**, dan slider menumbuhkan pohon satu bilangan setiap langkah. Cabang baru berwarna hijau, disertai panjang terpanjang sementara.
 - **Predecessor**: visualisasi forest dari array `previous`, penanda kedalaman d1–dn, jalur LMIS berwarna emas, dan tooltip berisi nilai, panjang, serta induk setiap node.
 - **Langkah**: tabel `i`, nilai, `dp[i]`, indeks induk, dan keterangan; baris elemen LMIS disorot.
 - **Ekspor** hasil, semua jawaban, dan tabel langkah ke file teks.
 - **Unit test** mencakup contoh slide, nilai negatif, nilai sama, arah menurun, perbandingan kedua metode, pengujian acak terhadap implementasi referensi, serta pencocokan semua jawaban dan jumlah node pohon dengan brute force.
 
 ![Pohon semua subsequence](../docs/tg02-tree.png)
+
+![Animasi pertumbuhan pohon](../docs/tg02-animation.png)
 
 ## Cara memakai
 
@@ -70,7 +73,8 @@ Array `previous` juga membentuk forest: setiap elemen menunjuk ke satu induk. Fo
 3. Pilih arah, aturan monoton, dan metode.
 4. Tekan **Hitung** (atau Enter). Hasil, grafik, pohon, dan tabel langsung diperbarui.
 5. Tekan **«** atau **»** untuk melihat jawaban lain, dan buka tab **Grafik**, **Pohon**, **Predecessor**, atau **Langkah** untuk melihat hasil dari sudut pandang berbeda.
-6. Tekan **Ekspor** untuk menyimpan hasil ke file `.txt`.
+6. Di tab **Pohon**, tekan **▶** untuk memutar animasi, atau **Mundur** dan **Maju** untuk berpindah satu langkah.
+7. Tekan **Ekspor** untuk menyimpan hasil ke file `.txt`.
 
 ## Kompleksitas
 

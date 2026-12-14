@@ -75,6 +75,7 @@ Tugas-Praktikum-TG02-TG03/
 ├── docs/
 │   ├── tg02-lmis.png
 │   ├── tg02-tree.png
+│   ├── tg02-animation.png
 │   ├── tg03-knight-tour.png
 │   └── tg03-animation.png
 └── README.md
