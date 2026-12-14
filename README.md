@@ -7,6 +7,14 @@ Dua aplikasi desktop berbasis **Python + Tkinter** untuk tugas praktikum mata ku
 | `TG02-LMIS` | Tree | **Largest Monotonically Increasing Subsequence (LMIS)** |
 | `TG03-KnightTour` | Graph Traversals | **The Knight's Tour** (open tour & closed tour) |
 
+## Kelompok C09
+
+| NRP | Nama |
+| --- | --- |
+| 5025241123 | Cornelius Andika |
+| 5025241248 | Al Jad Kaukabudduri Hardianto |
+| 5025241265 | A. Wildan Kevin Assyaquai |
+
 ## Prasyarat
 
 - Python 3.10 atau lebih baru (diuji pada Python 3.14).
