@@ -13,7 +13,7 @@ Dua aplikasi desktop berbasis **Python + Tkinter** untuk tugas praktikum mata ku
 | --- | --- |
 | 5025241123 | Cornelius Andika |
 | 5025241248 | Al Jad Kaukabudduri Hardianto |
-| 5025241265 | A. Wildan Kevin Assyaquai |
+| 5025241265 | A. Wildan Kevin Assyauqi |
 
 ## Prasyarat
 
